@@ -1,8 +1,10 @@
 import * as React from "react"
 import * as Router from 'react-router-dom';
 import { ProjectsManager } from '../classes/ProjectsManager';
-import { ToDoItem } from "./ToDoItem";
+// 1. Importamos el nuevo componente maestro de To-Do
+import { ProjectTasksList } from "./ProjectTasksList"; 
 import { ThreeViewer } from './ThreeViewer';
+import { deleteDocument } from "../firebase";
 
 interface Props {
   projectsManager: ProjectsManager
@@ -46,7 +48,6 @@ export function ProjectDetailsPage(props: Props) {
 
     // --- MANEJADORES DE EVENTOS ---
     const onEditClick = () => toggleModal("edit-project-modal");
-    const onAddToDoClick = () => toggleModal("new-todo-modal");
 
     const onEditProjectSubmit = (e: React.FormEvent<HTMLFormElement>) => {
         e.preventDefault();
@@ -68,73 +69,14 @@ export function ProjectDetailsPage(props: Props) {
         setUpdate(prev => prev + 1); // Fuerza actualización visual
     };
 
-    const onToDoFormSubmit = (e: React.FormEvent<HTMLFormElement>) => {
-        e.preventDefault();
-        const formData = new FormData(e.currentTarget);
-        
-        const newToDo = {
-            id: Math.random().toString(36).substring(2, 9),
-            text: formData.get("todo-text") as string,
-            status: formData.get("todo-status") as any
-        };
-
-        if (!project.todos) project.todos = [];
-        project.todos.push(newToDo);
-
-        e.currentTarget.reset();
-        toggleModal("new-todo-modal");
-        setUpdate(prev => prev + 1); // Fuerza actualización visual
-    };
+    const navigateTo = Router.useNavigate()
+    props.projectsManager.onProjectDeleted = async (id) => {
+        await deleteDocument("/projects", id)
+        navigateTo("/")
+    }
 
     return (
         <div className="page" id="project-details">
-            
-            {/* --- MODAL: NEW TO-DO --- */}
-            <dialog id="new-todo-modal">
-                <form id="new-todo-form" onSubmit={onToDoFormSubmit}>
-                    <h2>Add New To-Do</h2>
-                    <div className="input-list">
-                        <div className="form-field-container">
-                            <label>
-                                <span className="material-icons-round">description</span>Task
-                            </label>
-                            <input
-                                name="todo-text"
-                                type="text"
-                                required
-                                placeholder="What needs to be done?"
-                            />
-                        </div>
-                        <div className="form-field-container">
-                            <label>
-                                <span className="material-icons-round">not_listed_location</span>
-                                Status
-                            </label>
-                            <select name="todo-status">
-                                <option value="Pending">Pending</option>
-                                <option value="Active">Active</option>
-                                <option value="Done">Done</option>
-                            </select>
-                        </div>
-                        <div
-                            style={{
-                                display: "flex",
-                                margin: "10px 0px 10px auto",
-                                columnGap: 10
-                            }}
-                        >
-                            <button
-                                type="button"
-                                onClick={() => toggleModal("new-todo-modal")}
-                                style={{ backgroundColor: "transparent" }}
-                            >
-                                Cancel
-                            </button>
-                            <button type="submit">Add To-Do</button>
-                        </div>
-                    </div>
-                </form>
-            </dialog>
 
             {/* --- MODAL: EDIT PROJECT --- */}
             <dialog id="edit-project-modal">
@@ -246,6 +188,7 @@ export function ProjectDetailsPage(props: Props) {
                         {project.description}
                     </p>
                 </div>
+                <button onClick={() => props.projectsManager.deleteProject(project.id)} style={{backgroundColor: "red"}}>Delete Project</button>
             </header>
 
             {/* --- MAIN CONTENT --- */}
@@ -333,67 +276,16 @@ export function ProjectDetailsPage(props: Props) {
                         </div>
                     </div>
 
-                    {/* DASHBOARD CARD 2: To-Do List */}
-                    <div className="dashboard-card" style={{ flexGrow: 1 }}>
-                        <div
-                            style={{
-                                padding: "20px 30px",
-                                display: "flex",
-                                alignItems: "center",
-                                justifyContent: "space-between"
-                            }}
-                        >
-                            <h4>To-Do</h4>
-                            <div
-                                style={{
-                                    display: "flex",
-                                    alignItems: "center",
-                                    justifyContent: "end",
-                                    columnGap: 20
-                                }}
-                            >
-                                <div style={{ display: "flex", alignItems: "center", columnGap: 10 }}>
-                                    <span className="material-icons-round">search</span>
-                                    <input
-                                        type="text"
-                                        placeholder="Search To-Do's by name"
-                                        style={{ width: "100%" }}
-                                    />
-                                </div>
-                                <span
-                                    className="material-icons-round"
-                                    onClick={onAddToDoClick}
-                                    style={{
-                                        cursor: "pointer",
-                                        backgroundColor: "var(--primary)",
-                                        padding: 5,
-                                        borderRadius: 4
-                                    }}
-                                >
-                                    add
-                                </span>
-                            </div>
-                        </div>
-                        <div
-                            style={{
-                                display: "flex",
-                                flexDirection: "column",
-                                padding: "10px 30px",
-                                rowGap: 20
-                            }}
-                        >
-                            
-                            {/* Renderizamos la lista dinámica de To-Dos */}
-                            {project.todos && project.todos.length > 0 ? (
-                                project.todos.map((todo: any) => (
-                                    <ToDoItem key={todo.id} todo={todo} />
-                                ))
-                            ) : (
-                                <p style={{ color: "gray", fontStyle: "italic" }}>No To-Do's found for this project.</p>
-                            )}
-
-                        </div>
-                    </div>
+                    {/* DASHBOARD CARD 2: Lista de To-Dos (Componente Modular) */}
+                    <ProjectTasksList 
+                        projectId={project.id}
+                        todos={project.todos || []} 
+                        onUpdateTodos={(newTodos) => {
+                            project.todos = newTodos;
+                            setUpdate(prev => prev + 1); // Forzamos el renderizado para reflejar cambios
+                        }} 
+                    />
+                    
                 </div>
                 <ThreeViewer />
             </div>

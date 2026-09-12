@@ -6,46 +6,30 @@ export class ProjectsManager {
 
     // Callbacks para comunicar la creación/eliminación a React y actualizar el estado
     onProjectCreated = (project: Project) => {}
-    onProjectDeleted = () => {}
+    onProjectDeleted = (id: string) => {}
 
-    constructor() {
-        this.newProject({
-            name: "Default Project",
-            description: "This is just a default app project",
-            status: "pending", 
-            userRole: "architect", 
-            finishDate: new Date(),
-            todos: [
-                {
-                    id: "initial-todo",
-                    text: "Make anything here as you want, even something longer.",
-                    status: "Pending"
-                }
-            ]
-        })
-    }
-
+    // Filtro mejorado: ignora mayúsculas y minúsculas
     filterProjects(value: string) {
-        const filteredProjects = this.list.filter((project) => {
-        return project.name.includes(value)
+        return this.list.filter((project) => {
+            return project.name.toLowerCase().includes(value.toLowerCase())
         })
-        return filteredProjects
     }
 
-    newProject(data: IProject) {
-        // 1. Validación de longitud mínima (Tu requerimiento)
+    newProject(data: IProject, id?: string) {
+        // 1. Validación de longitud mínima 
         if (data.name.length < 5) {
             throw new Error("The project name must contain at least 5 characters.")
         }      
         
-        // 2. Validación de nombres duplicados (Requerimiento del profesor)
+        // 2. Validación de nombres duplicados 
         const projectNames = this.list.map((project) => project.name)
         const nameInUse = projectNames.includes(data.name)
         if (nameInUse) {
             throw new Error(`A project with the name "${data.name}" already exists`)
         }
 
-        const project = new Project(data)
+        // 3. Creación e inyección
+        const project = new Project(data, id)
         this.list.push(project)
         
         // Notificamos a React para que actualice la interfaz
@@ -74,9 +58,10 @@ export class ProjectsManager {
         this.list = remaining
         
         // Notificamos a React para que refresque la lista de tarjetas
-        this.onProjectDeleted()
+        this.onProjectDeleted(id)
     }
 
+    // Exportación e Importación de archivos (Uso legítimo de DOM API para archivos)
     exportToJSON(fileName: string = "projects") {
         const json = JSON.stringify(this.list, null, 2)
         const blob = new Blob([json], { type: 'application/json' })
@@ -93,6 +78,7 @@ export class ProjectsManager {
         input.type = 'file'
         input.accept = 'application/json'
         const reader = new FileReader()
+        
         reader.addEventListener("load", () => {
             const json = reader.result
             if (!json) { return }
@@ -105,70 +91,13 @@ export class ProjectsManager {
                 }
             }
         })
+        
         input.addEventListener('change', () => {
             const filesList = input.files
             if (!filesList || filesList.length === 0) { return }
             reader.readAsText(filesList[0])
         })
+        
         input.click()
-    }
-
-    // --- Métodos auxiliares para la página de detalles y To-Dos ---
-    // (Aún presentes mientras se migra la vista de detalle a componentes React)
-    setDetailsPage(project: Project) {
-        this.currentProject = project
-        
-        const elements = document.querySelectorAll("[data-project-info]")
-
-        elements.forEach((element) => {
-            const key = element.getAttribute("data-project-info")
-            if (!key) return
-            
-            if (key === "finishDate") {
-                const date = new Date(project[key])
-                element.textContent = date.toLocaleDateString("en-US", {
-                    year: "numeric",
-                    month: "short",
-                    day: "numeric"
-                })
-            } else if (key === "progress" && element instanceof HTMLElement) {
-                element.style.width = `${project.progress}%`
-                element.textContent = `${project.progress}%`    
-            } else if (key === "initials" && element instanceof HTMLElement) {
-                element.style.backgroundColor = project.iconColor 
-                element.textContent = project.getInitials()     
-            } else if (key === "cost") {
-                element.textContent = `$${project[key]}`
-            } else if (project[key] !== undefined) {
-                element.textContent = project[key]
-            }
-        })
-
-        this.renderToDos(project)
-    }
-
-    renderToDos(project: Project) {
-        const todoListContainer = document.getElementById("todo-list");
-        if (!todoListContainer) return;
-        
-        todoListContainer.innerHTML = "";
-
-        project.todos.forEach(todo => {
-            const todoCard = document.createElement("div");
-            todoCard.className = "todo-item";
-            let iconColor = "#686868";
-            if (todo.status === "Active") iconColor = "#facc15"; 
-            if (todo.status === "Done") iconColor = "#4ade80";   
-            todoCard.innerHTML = `
-                <div style="display: flex; justify-content: space-between; align-items: center; padding: 10px; border-bottom: 1px solid #404040;">
-                    <div style="display: flex; column-gap: 15px; align-items: center;">
-                        <span class="material-icons-round" style="padding: 10px; background-color: ${iconColor}; border-radius: 10px; color: #202124;">construction</span>
-                        <p>${todo.text}</p>
-                    </div>
-                    <p style="font-size: 0.8em; color: ${iconColor}; font-weight: bold;">${todo.status}</p>
-                </div>
-            `;
-            todoListContainer.appendChild(todoCard);
-        });
     }
 }

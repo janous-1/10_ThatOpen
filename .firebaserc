@@ -1,5 +1,8 @@
 {
   "projects": {
-    "default": "modulo2-81354"
-  }
+    "default": "modulo2-81354",
+    "module3": "bim-project-module3"
+  },
+  "targets": {},
+  "etags": {}
 }
